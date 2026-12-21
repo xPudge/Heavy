@@ -74,13 +74,38 @@ func TestWeightPlanFromRange(t *testing.T) {
 		{Set: Set{Name: "Жим", Kg: 60}},
 		{Set: Set{Name: "Тяга", Kg: 55}},
 	}}
-	got, err := modelWeights(context.Background(), in, nil, Plan{Week: 2})
+	got, err := modelWeights(context.Background(), in, nil, Plan{Week: 1})
 	if err != nil || !got.Assigned || len(got.Changes) != 2 || got.Changes[0] != (weightChange{2, 40}) || got.Changes[1] != (weightChange{3, 50}) {
 		t.Fatal(err, got)
 	}
 	in.Sets[3].Kg = 48
-	got, err = modelWeights(context.Background(), in, nil, Plan{Week: 4, Light: true})
+	got, err = modelWeights(context.Background(), in, nil, Plan{Week: 2, Light: true})
 	if err != nil || got.Assigned || len(got.Changes) != 0 {
 		t.Fatal("increase during deload", err, got)
+	}
+}
+
+func TestWeight1RMQuestion(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Messages []message }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		if !strings.Contains(req.Messages[1].Content, `"estimated1RM":{"Жим":100}`) {
+			t.Errorf("missing estimated1RM in context: %s", req.Messages[1].Content)
+		}
+		response := `{"Answer":"По текущей тренировке твой максимум на 1 раз — около 100 кг, делай со страховкой.","Changes":[]}`
+		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]string{"content": response}}}})
+		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", chunk)
+	}))
+	defer provider.Close()
+	t.Setenv("AI_URL", provider.URL)
+	t.Setenv("OPENCODE_API_KEY", "test")
+	in := weightRequest{Question: "Какой максимальный вес я могу взять на раз?", Scope: "Жим", Mood: 4, Sets: []plannedSet{
+		{Set: Set{Name: "Жим", Kg: 75, Reps: 10}},
+	}}
+	got, err := modelWeights(context.Background(), in, nil, Plan{Week: 1})
+	if err != nil || !strings.Contains(got.Answer, "100 кг") || len(got.Changes) != 0 {
+		t.Fatal(err, got)
 	}
 }

@@ -24,11 +24,11 @@ func TestCycle(t *testing.T) {
 	if p.Light || len(p.Suggestions) != 1 || p.Suggestions[exercise].Reps != 10 || p.Suggestions[exercise].Kg != 50 {
 		t.Fatal(p)
 	}
-	p = recommend(items, 5, now.AddDate(0, 0, 21))
-	if !p.Light || p.Week != 4 || p.Suggestions[exercise].Kg != 40 || p.Count != 2 {
+	p = recommend(items, 5, now.AddDate(0, 0, 7))
+	if !p.Light || p.Week != 2 || p.Suggestions[exercise].Kg != 40 || p.Count != 2 {
 		t.Fatal(p)
 	}
-	if recommend(items, 3, now.AddDate(0, 0, 28)).Light {
+	if recommend(items, 3, now.AddDate(0, 0, 14)).Light {
 		t.Fatal("cycle did not reset")
 	}
 	items[2].Sets = []Set{{exercise, 50, 11, "normal"}}

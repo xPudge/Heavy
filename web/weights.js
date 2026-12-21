@@ -5,7 +5,7 @@ const kilos = (s) => Number(String(s.Kg).replace(',', '.'))
 const roundWeight = (n) => Math.round(n * 100) / 100
 const autoEnabled = () => read('autoWeights') !== false
 const cycleLabel = () =>
-  `${plan.Rest ? 'Отдых' : plan.Light ? 'Лёгкая неделя' : 'Тяжёлая неделя'} · ${plan.Week}/4`
+  `${plan.Rest ? 'Отдых' : plan.Light ? 'Лёгкая неделя' : 'Тяжёлая неделя'} · ${plan.Week}/2`
 
 // The cycle starts on the first logged Monday (UTC), as in coach.go.
 function cycleMonday(date) {
@@ -18,7 +18,7 @@ function workingBaseline(name) {
   const start = cycleMonday(journal.at(-1).Date)
   for (const workout of journal) {
     const week = (cycleMonday(workout.Date) - start) / 604800000
-    if (week % 4 === 3 || workout.Mood <= 2) continue
+    if (week % 2 === 1 || workout.Mood <= 2) continue
     const sets = workout.Sets.filter((s) => s.Name === name && s.Type !== 'warmup')
     if (sets.length) return sets
   }
