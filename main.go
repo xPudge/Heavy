@@ -44,6 +44,16 @@ func gateway(journal, coach http.Handler) http.Handler {
 			http.Error(w, "JSON required", 415)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/auth") {
+			if c, err := r.Cookie("heavy"); err == nil && len(c.Value) == 64 {
+				r.Header.Set("X-Athlete", c.Value)
+			} else {
+				r.Header.Del("X-Athlete")
+			}
+			r.Header.Del("Cookie")
+			journal.ServeHTTP(w, r)
+			return
+		}
 		c, err := r.Cookie("heavy")
 		if err != nil || len(c.Value) != 64 {
 			c = &http.Cookie{Name: "heavy", Value: hex.EncodeToString(randomID()), HttpOnly: true, SameSite: http.SameSiteLaxMode, Path: "/", MaxAge: 31536000, Secure: os.Getenv("SECURE_COOKIE") == "true"}

@@ -28,8 +28,14 @@ const icons = {
 }
 const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[k]}"/></svg>`
 const esc = (v) => String(v).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
-const read = (key) => JSON.parse(localStorage.getItem(key) || 'null')
-const save = (key, v) => localStorage.setItem(key, JSON.stringify(v))
+let authUser = null,
+  authMode = 'login',
+  authError = '',
+  guestMode = sessionStorage.getItem('heavyGuest') === '1',
+  baseCatalog = []
+const storageKey = (key) => (authUser ? `u:${authUser}:${key}` : key)
+const read = (key) => JSON.parse(localStorage.getItem(storageKey(key)) || 'null')
+const save = (key, v) => localStorage.setItem(storageKey(key), JSON.stringify(v))
 const date = (value, options = { day: 'numeric', month: 'long' }) =>
   new Date(value).toLocaleDateString('ru', options)
 const day = () => new Date().toDateString()
@@ -67,10 +73,48 @@ function toast(text) {
   clearTimeout(timer)
   timer = setTimeout(() => ($('#toast').textContent = ''), 3600)
 }
+function syncUserState() {
+  draft = read('draft')
+  turns = read('turns') || []
+  mood = read('mood')?.day === day() ? read('mood').score : 3
+  progressExercise = ''
+  if (baseCatalog.length) catalog = [...baseCatalog, ...(read('custom') || [])]
+}
+function authScreen() {
+  document.body.dataset.screen = 'auth'
+  $('nav').innerHTML = ''
+  main.className = 'wrap narrow'
+  const isReg = authMode === 'register'
+  main.innerHTML = `<section class="panel auth-screen">
+    <div class="auth-logo">${icon('gym')}<h1>Heavy</h1></div>
+    <p>Личный дневник силовых тренировок. У каждого пользователя своя история, программы и рекорды.</p>
+    <div class="metrics auth-tabs">
+      <button type="button" data-action="auth-tab" data-mode="login" aria-pressed="${!isReg}">Вход</button>
+      <button type="button" data-action="auth-tab" data-mode="register" aria-pressed="${isReg}">Регистрация</button>
+    </div>
+    <form id="auth-form" class="auth-form">
+      <label>Логин<input name="username" required minlength="2" maxlength="28" autocomplete="username" placeholder="Например: maxim"></label>
+      <label>Пароль<input name="password" type="password" required minlength="4" maxlength="128" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="Минимум 4 символа"></label>
+      ${authError ? `<p class="auth-error">${esc(authError)}</p>` : ''}
+      <button class="primary" type="submit">${isReg ? 'Создать аккаунт' : 'Войти'}</button>
+    </form>
+    <button type="button" class="link auth-guest" data-action="auth-guest">Продолжить без аккаунта</button>
+  </section>`
+}
 async function load() {
   try {
-    if (!catalog.length)
-      catalog = [...(await (await fetch('exercises.json')).json()), ...(read('custom') || [])]
+    if (!baseCatalog.length) baseCatalog = await (await fetch('exercises.json')).json()
+    const me = await (await api('auth/me')).json()
+    authUser = me.authenticated ? me.username : null
+    if (authUser) {
+      guestMode = false
+      sessionStorage.removeItem('heavyGuest')
+    }
+    syncUserState()
+    if (!authUser && !guestMode) {
+      plan = null
+      return authScreen()
+    }
     journal = await (await api('journal')).json()
     indexRecords(journal)
     plan = await (await api('plan?mood=' + mood)).json()
@@ -105,7 +149,7 @@ function today() {
  <section class="panel">${initialSettings()}</section>
  <section class="panel mood"><div class="row"><h3>Самочувствие</h3><strong>${moods[mood - 1]}</strong></div>
  <div class="faces">${moods.map((name, i) => `<button aria-label="${name}" aria-pressed="${mood === i + 1}" data-action="mood" data-i="${i + 1}">${face(i + 1)}</button>`).join('')}</div></section>
- <section class="panel advice"><h3>${icon('star')} ${p.Rest ? 'Рекомендован отдых' : p.Light ? 'Лёгкая неделя' : 'Тяжёлая неделя'}</h3><small>Неделя ${p.Week} из 4</small><p>${esc(p.Reason)}</p>${p.Online ? '<button class="adapt" data-action="consent">Подобрать нагрузку с AI</button>' : ''}<a href="#coach">Спросить тренера ${icon('arrow')}</a></section></aside></div>`
+ <section class="panel advice"><h3>${icon('star')} ${p.Rest ? 'Рекомендован отдых' : p.Light ? 'Лёгкая неделя' : 'Тяжёлая неделя'}</h3><small>Неделя ${p.Week} из 2</small><p>${esc(p.Reason)}</p>${p.Online ? '<button class="adapt" data-action="consent">Подобрать нагрузку с AI</button>' : ''}<a href="#coach">Спросить тренера ${icon('arrow')}</a></section></aside></div>`
 }
 function setHistory(w) {
   return w.Sets.map(
@@ -391,6 +435,34 @@ document.addEventListener('click', async (e) => {
       return
     case 'retry':
       return load()
+    case 'auth-tab':
+      authMode = btn.dataset.mode === 'register' ? 'register' : 'login'
+      authError = ''
+      return authScreen()
+    case 'auth-guest':
+      guestMode = true
+      sessionStorage.setItem('heavyGuest', '1')
+      return load()
+    case 'open-auth':
+      guestMode = false
+      sessionStorage.removeItem('heavyGuest')
+      authError = ''
+      plan = null
+      return authScreen()
+    case 'logout':
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      } catch {}
+      authUser = null
+      guestMode = false
+      sessionStorage.removeItem('heavyGuest')
+      plan = null
+      journal = []
+      authError = ''
+      authMode = 'login'
+      syncUserState()
+      location.hash = 'today'
+      return authScreen()
     case 'prev':
       weekOffset--
       break
@@ -575,6 +647,27 @@ document.addEventListener('click', async (e) => {
 })
 document.addEventListener('submit', async (e) => {
   e.preventDefault()
+  if (e.target.id === 'auth-form') {
+    const username = e.target.elements.username.value.trim()
+    const password = e.target.elements.password.value
+    const btn = e.target.querySelector('button[type="submit"]')
+    btn.disabled = true
+    authError = ''
+    try {
+      const res = await fetch('/api/auth/' + authMode, post({ Username: username, Password: password }))
+      if (!res.ok) {
+        authError = (await res.text()).trim() || 'Ошибка входа'
+        return authScreen()
+      }
+      location.hash = 'home'
+      await load()
+      toast(authMode === 'register' ? 'Аккаунт создан' : `С возвращением, ${authUser}!`)
+    } catch {
+      authError = 'Нет связи с сервером'
+      authScreen()
+    }
+    return
+  }
   if (e.target.id === 'note') {
     save('note:' + draft.groups[e.target.dataset.i].Name, e.target.querySelector('textarea').value.trim())
     dialog.close()

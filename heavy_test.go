@@ -130,3 +130,64 @@ func TestServices(t *testing.T) {
 		t.Fatal("journal not isolated")
 	}
 }
+
+func TestMultiUserAuth(t *testing.T) {
+	storage := &store{memory: make(map[string][]Workout)}
+	journal := httptest.NewServer(journalServer(storage))
+	defer journal.Close()
+	coach := httptest.NewServer(coachServer(remoteHistory))
+	defer coach.Close()
+	api := httptest.NewServer(gateway(proxy(journal.URL), proxy(coach.URL)))
+	defer api.Close()
+
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	postJSON := func(path, body string) int {
+		res, err := client.Post(api.URL+"/api/"+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	getStr := func(path string) string {
+		res, err := client.Get(api.URL + "/api/" + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		return strings.TrimSpace(string(b))
+	}
+
+	if postJSON("auth/register", `{"Username":"alice","Password":"secret1"}`) != 200 {
+		t.Fatal("register alice failed")
+	}
+	if postJSON("auth/register", `{"Username":"alice","Password":"secret2"}`) != 409 {
+		t.Fatal("expected duplicate username 409")
+	}
+	if postJSON("journal", `{"ID":"alice001","Title":"Alice Day","Mood":4,"Sets":[{"Name":"Bench","Kg":60,"Reps":8}]}`) != 204 {
+		t.Fatal("alice save failed")
+	}
+	if !strings.Contains(getStr("journal"), "Alice Day") {
+		t.Fatal("alice should see her workout")
+	}
+	if postJSON("auth/logout", `{}`) != 204 {
+		t.Fatal("logout failed")
+	}
+	if postJSON("auth/register", `{"Username":"bob","Password":"secret2"}`) != 200 {
+		t.Fatal("register bob failed")
+	}
+	if getStr("journal") != "[]" {
+		t.Fatal("bob should not see alice workouts")
+	}
+	if postJSON("auth/login", `{"Username":"alice","Password":"wrong"}`) != 401 {
+		t.Fatal("expected 401 on wrong password")
+	}
+	if postJSON("auth/login", `{"Username":"alice","Password":"secret1"}`) != 200 {
+		t.Fatal("alice login failed")
+	}
+	if !strings.Contains(getStr("journal"), "Alice Day") {
+		t.Fatal("alice should see her workout after re-login")
+	}
+}

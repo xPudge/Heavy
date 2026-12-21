@@ -1303,6 +1303,83 @@ aside {
 .delete-workout:hover {
   color: #ff6b6b;
 }
+body[data-screen='auth'] nav {
+  display: none;
+}
+.auth-screen {
+  margin-top: 32px;
+  padding: 24px 20px;
+}
+.auth-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.auth-logo svg {
+  width: 28px;
+  height: 28px;
+  color: var(--blue);
+}
+.auth-tabs {
+  margin: 16px 0 18px;
+}
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+.auth-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.auth-form input {
+  width: 100%;
+  background: #111;
+  border: 1px solid #393939;
+  border-radius: 10px;
+  padding: 11px 12px;
+  color: #fff;
+  font: inherit;
+}
+.auth-error {
+  color: #ff7a7a;
+  font-size: 13px;
+  margin: 0;
+}
+.auth-guest {
+  display: block;
+  width: 100%;
+  text-align: center;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.account-bar strong {
+  color: #fff;
+}
+.logout-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #252830;
+  color: #ff8a8a;
+  font-size: 13px;
+  font-weight: 600;
+}
+.logout-btn:hover {
+  background: #332226;
+}
 .progress-row {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
