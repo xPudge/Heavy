@@ -138,7 +138,7 @@ function progressData() {
   })
 }
 function progressPage() {
-  const names = Array.from(new Set(journal.flatMap((w) => w.Sets.map((s) => s.Name))))
+  const names = Array.from(new Set(journal.flatMap((w) => w.Sets.filter((s) => s.Type !== 'warmup').map((s) => s.Name))))
   const entries = progressData()
   const recent = entries.slice(0, 12).reverse()
   const latest = entries[0],
@@ -146,7 +146,27 @@ function progressPage() {
   const delta = previous ? Math.round((latest.value - previous.value) * 100) / 100 : 0
   const max = Math.max(1, ...recent.map((e) => e.value))
   const title = progressExercise ? 'Макс. вес' : 'Макс. вес за занятие'
-  return `<div class="heading row"><h1>Прогресс</h1>${draft ? '<a class="link" href="#workout">К сетам</a>' : '<a class="link" href="#profile">К профилю</a>'}</div>
+  const exerciseCards = !progressExercise && names.length
+    ? `<h2>Упражнения</h2><div class="exercise-progress-list">${names
+        .map((name) => {
+          const best = recordBook.get(name)?.weight?.set
+          const count = journal.filter((w) => w.Sets.some((s) => s.Type !== 'warmup' && s.Name === name)).length
+          return `<button class="exercise-progress-item" data-action="open-exercise-progress" data-name="${esc(name)}">
+            <div><strong>${exerciseLabel(name)}</strong><small>${count} ${count === 1 ? 'занятие' : count < 5 ? 'занятия' : 'занятий'}${best ? ` · макс. ${best.Kg} кг × ${best.Reps}` : ''}</small></div>
+            ${icon('right')}
+          </button>`
+        })
+        .join('')}</div>`
+    : ''
+  return `<div class="heading row">
+    ${
+      progressExercise
+        ? `<button class="link back-btn" data-action="open-exercise-progress" data-name="">${icon('left')} Все упражнения</button>`
+        : `<h1>Прогресс</h1>`
+    }
+    ${draft ? '<a class="link" href="#workout">К сетам</a>' : '<a class="link" href="#profile">К профилю</a>'}
+   </div>
+   ${progressExercise ? `<h1 class="exercise-progress-title">${exerciseLabel(progressExercise)}</h1>` : ''}
    <select id="progress-exercise" aria-label="Упражнение"><option value="">Все упражнения</option>${names.map((name) => `<option value="${esc(name)}" ${progressExercise === name ? 'selected' : ''}>${exerciseLabel(name)}</option>`).join('')}</select>
    <div class="metrics">${progressModes.map((name, i) => `<button data-action="progress-mode" data-i="${i}" aria-pressed="${i === progressMode}">${name}</button>`).join('')}</div>
    ${
@@ -155,11 +175,18 @@ function progressPage() {
     <small>${progressMode === 0 ? title : progressModes[progressMode]} · ${date(latest.w.Date)}</small>
     <div class="row"><h2>${fmt(latest.value)}${progressUnit()}</h2>${previous ? `<strong class="${delta > 0 ? 'gain' : delta < 0 ? 'loss' : ''}">${delta > 0 ? '+' : ''}${fmt(delta)}${progressUnit()}</strong>` : ''}</div>
     <small>${previous ? `Предыдущее занятие: ${fmt(previous.value)}${progressUnit()} · ${date(previous.w.Date)}` : 'Для сравнения нужно ещё одно занятие'}</small>
-    <div class="bars">${recent.map(({ w, value }, i) => `<button data-action="progress-point" data-i="${recent.length - 1 - i}" aria-label="${date(w.Date)}: ${fmt(value)}${progressUnit()}"><i style="height:${Math.max(1, (value / max) * 100)}%"></i></button>`).join('')}</div>
+    <div class="bars">${recent
+      .map(
+        ({ w, value }) =>
+          `<div class="bar-col" tabindex="0" aria-label="${date(w.Date)}: ${fmt(value)}${progressUnit()}"><i style="height:${Math.max(2, (value / max) * 100)}%"><span class="bar-tip"><b>${fmt(value)}${progressUnit()}</b><small>${date(w.Date, { day: 'numeric', month: 'short' })}</small></span></i></div>`,
+      )
+      .join('')}</div>
     <div class="row"><small>${date(recent[0].w.Date)}</small><small>${recent.length > 1 ? date(latest.w.Date) : ''}</small></div>
-   </section><h2>По занятиям</h2>
-   ${entries.map(({ w, top, value }, i) => `<details class="progress-row" id="point-${i}"><summary><span>${esc(w.Title || 'Тренировка')}<small>${date(w.Date)} · ${top.Kg} кг × ${top.Reps}</small></span><b>${fmt(value)}${progressUnit()}</b></summary>${setHistory({ ...w, Sets: w.Sets.filter((s) => s.Type !== 'warmup' && (!progressExercise || s.Name === progressExercise)) })}</details>`).join('')}`
+   </section>
+   ${exerciseCards}
+   <h2>По занятиям</h2>
+   ${entries.map(({ w, top, value }) => `<details class="progress-row"><summary><span>${esc(w.Title || 'Тренировка')}<small>${date(w.Date)} · ${top.Kg} кг × ${top.Reps}</small></span><b>${fmt(value)}${progressUnit()}</b></summary>${setHistory({ ...w, Sets: w.Sets.filter((s) => s.Type !== 'warmup' && (!progressExercise || s.Name === progressExercise)) })}</details>`).join('')}`
        : `<div class="placeholder">${icon('graph')}<h3>Пока нет рабочих сетов</h3><p>После первого занятия здесь появится график. Со второго — разница с прошлой тренировкой.</p><a class="primary" href="#today">К тренировкам</a></div>`
    }
-   <small>Без разминки. На графике — до 12 последних занятий. Нажми на столбец, чтобы посмотреть подходы.</small>`
+   <small>Без разминки. На графике — до 12 последних занятий. Наведи на столбец, чтобы увидеть результат.</small>`
 }

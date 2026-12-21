@@ -81,7 +81,7 @@ function recordList() {
     ${
       Array.from(recordBook, ([name, best]) => {
         const entry = best.weight || best.reps.get(0)
-        return `<details class="panel personal"><summary>${exerciseLabel(name)}<small>${icon('cup')} ${entry.set.Kg} кг × ${entry.set.Reps}</small></summary>${recordStats(name)}</details>`
+        return `<details class="panel personal"><summary>${exerciseLabel(name)}<small>${icon('cup')} ${entry.set.Kg} кг × ${entry.set.Reps}</small></summary>${recordStats(name)}<button class="progress-link" data-action="open-exercise-progress" data-name="${esc(name)}">${icon('graph')} Прогресс упражнения ${icon('right')}</button></details>`
       }).join('') || '<p>Заверши тренировку с рабочими сетами, чтобы увидеть первые рекорды.</p>'
     }`
 }

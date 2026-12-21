@@ -171,7 +171,8 @@ function exerciseInfo(i) {
         ? 'Последний раз: ' + previous.map((s) => `${s.Kg} кг × ${s.Reps}`).join(', ')
         : 'Ещё нет результатов'
     }</p>
-    ${recordBook.has(exerciseKey(x)) ? `<button class="progress-link" data-action="show-progress" data-i="${i}">${icon('graph')} Прогресс упражнения ${icon('right')}</button><details class="personal"><summary>Личные рекорды</summary>${recordStats(exerciseKey(x))}</details>` : ''}
+    ${previous.length ? `<button class="progress-link" data-action="open-exercise-progress" data-name="${esc(exerciseKey(x))}">${icon('graph')} Прогресс упражнения ${icon('right')}</button>` : ''}
+    ${recordBook.has(exerciseKey(x)) ? `<details class="personal"><summary>Личные рекорды</summary>${recordStats(exerciseKey(x))}</details>` : ''}
     ${selectedNames().includes(exerciseKey(x)) ? '' : `<button class="primary" data-action="pick-exercise" data-i="${i}">${selected.has(i) ? 'Снять выбор' : page() === 'exercises' ? 'Выбрать' : 'Добавить в тренировку'}</button>`}`)
 }
 function toggle(i) {

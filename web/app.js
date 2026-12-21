@@ -373,12 +373,16 @@ document.addEventListener('click', async (e) => {
     case 'progress-mode':
       progressMode = i
       break
-    case 'progress-point': {
-      const point = $(`#point-${i}`)
-      point.open = true
-      point.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      return
-    }
+    case 'open-exercise-progress':
+      progressExercise = btn.dataset.name || ''
+      if (progressExercise) progressMode = 0
+      dialog.close()
+      if (page() !== 'progress') {
+        location.hash = 'progress'
+        return
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      break
     case 'show-progress':
       progressExercise = exerciseKey(catalog[i])
       progressMode = 0
