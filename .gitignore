@@ -2,3 +2,8 @@
 .qa/
 .tools/
 *.exe
+demo.bat
+start-ai.bat
+start-ai.ps1
+SPEC.md
+web/OFL.txt
