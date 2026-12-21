@@ -5,7 +5,7 @@ const icons = {
   edit: 'M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4',
   down: 'm5 9 7 7 7-7',
   search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6',
-  share: 'M12 15V2m-5 5 5-5 5 5M4 13v7q0 2 2 2h12q2 0 2-2v-7',
+  trash: 'M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v6m4-6v6',
   note: 'M14 3H5v18h11M14 3v6h6l-6-6M20 9v4m-3 4h6m-3-3v6',
   clipboard: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 12h8m-8 4h6',
   cup: 'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5M18 5h4v2q0 5-5 5M12 15v5m-5 1h10',
@@ -402,8 +402,30 @@ document.addEventListener('click', async (e) => {
     case 'metric':
       metric = i
       break
-    case 'share':
-      return shareWorkout(i)
+    case 'delete-workout': {
+      const w = journal[i]
+      if (!w) return
+      return modal(
+        `<h2>Удалить тренировку?</h2><p>${esc(w.Title || 'Тренировка')} · ${date(w.Date)}</p><button class="cancel" data-action="confirm-delete-workout" data-i="${i}">Удалить тренировку</button>`,
+      )
+    }
+    case 'confirm-delete-workout': {
+      const w = journal[i]
+      if (!w) return dialog.close()
+      btn.disabled = true
+      btn.textContent = 'Удаляю…'
+      try {
+        await api('journal?id=' + encodeURIComponent(w.ID), { method: 'DELETE' })
+        dialog.close()
+        await load()
+        toast('Тренировка удалена')
+      } catch {
+        btn.disabled = false
+        btn.textContent = 'Удалить тренировку'
+        toast('Не удалось удалить тренировку')
+      }
+      return
+    }
     case 'week':
       return weekDetails(i)
     case 'search-feed':

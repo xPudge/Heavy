@@ -92,6 +92,27 @@ func (s *store) save(ctx context.Context, id string, x Workout) error {
 	return err
 }
 
+func (s *store) remove(ctx context.Context, athlete, workoutID string) error {
+	if s.memory != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		list := s.memory[athlete]
+		out := list[:0]
+		for _, w := range list {
+			if w.ID != workoutID {
+				out = append(out, w)
+			}
+		}
+		s.memory[athlete] = out
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM workouts WHERE athlete=$1 AND id=$2`, athlete, workoutID)
+	if err == nil {
+		s.cache.Del(ctx, "history:"+athlete)
+	}
+	return err
+}
+
 func valid(x Workout) bool {
 	if len([]rune(x.Title)) > 80 {
 		return false
@@ -131,6 +152,18 @@ func journalServer(s *store) http.Handler {
 		x.Date = time.Now().UTC()
 		if s.save(r.Context(), r.Header.Get("X-Athlete"), x) != nil {
 			http.Error(w, "save failed", 503)
+			return
+		}
+		w.WriteHeader(204)
+	})
+	m.HandleFunc("DELETE /api/journal", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("id")
+		if len(id) < 8 || len(id) > 64 {
+			http.Error(w, "invalid id", 400)
+			return
+		}
+		if s.remove(r.Context(), r.Header.Get("X-Athlete"), id) != nil {
+			http.Error(w, "delete failed", 503)
 			return
 		}
 		w.WriteHeader(204)

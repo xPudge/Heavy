@@ -25,7 +25,7 @@ function feedCard(w, i) {
   const wins = w.Sets.reduce((n, s) => n + (historicalBests.get(s)?.length || 0), 0)
   return `<article class="post">
     <div class="row"><a href="#profile">${avatar()}<div>${esc(nickname())}<small>${date(w.Date, { day: 'numeric', month: 'long', year: 'numeric' })}</small></div></a>
-    <button class="options" aria-label="Поделиться тренировкой" data-action="share" data-i="${i}">${icon('share')}</button></div>
+    <button class="options delete-workout" aria-label="Удалить тренировку" data-action="delete-workout" data-i="${i}">${icon('trash')}</button></div>
     <h2>${esc(w.Title || 'Тренировка')}</h2>
     <div class="summary row"><div><small>Время</small>${duration(w.Seconds)}</div><div><small>Объём</small>${volume(w)} кг</div><div><small>Рекорды</small>${icon('cup')} ${wins}</div></div>
     ${entries.slice(0, 3).join('')}
@@ -45,17 +45,6 @@ function filterFeed(query) {
   const posts = Array.from(document.querySelectorAll('.post'))
   for (const post of posts) post.hidden = !normalize(post.textContent).includes(normalize(query))
   $('#not-found').hidden = !posts.length || posts.some((post) => !post.hidden)
-}
-async function shareWorkout(i) {
-  const w = journal[i]
-  const text = `${w.Title || 'Тренировка'} · ${date(w.Date)}\n${duration(w.Seconds)} · ${volume(w)} кг · ${w.Sets.length} сетов`
-  try {
-    if (navigator.share) return await navigator.share({ text })
-    await navigator.clipboard.writeText(text)
-    toast('Итоги скопированы')
-  } catch (err) {
-    if (err.name !== 'AbortError') modal(`<h2>Итоги тренировки</h2><p>${esc(text)}</p>`)
-  }
 }
 function editProfile() {
   modal(`<h2>Профиль</h2><form id="profile">

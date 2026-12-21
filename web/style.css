@@ -1300,6 +1300,9 @@ aside {
   fill: var(--muted);
   font-size: 10px;
 }
+.delete-workout:hover {
+  color: #ff6b6b;
+}
 .progress-row {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
