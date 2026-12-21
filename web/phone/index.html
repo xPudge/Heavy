@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heavy · Мобильное превью</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      display: grid;
+      place-content: center;
+      min-height: 100dvh;
+      background: radial-gradient(ellipse at 50% 25%, #263441, #101217 72%);
+      color: #b7c3d0;
+      font: 14px sans-serif;
+    }
+    iframe {
+      border: 0;
+      width: 390px;
+      height: 844px;
+      border-radius: 38px;
+      background: black;
+      box-shadow:
+        0 0 0 7px #050607,
+        0 0 0 9px #444b54,
+        0 20px 60px #0009;
+    }
+    section {
+      transform-origin: top left;
+      width: 390px;
+    }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      margin: 24px 8px 0;
+    }
+    a {
+      color: #67bbff;
+      text-decoration: none;
+    }
+  </style>
+  <main>
+    <section>
+      <iframe src="/" title="Heavy"></iframe>
+      <footer>390 × 844 · Мобильное превью <a href="/">На весь экран ↗</a></footer>
+    </section>
+  </main>
+  <script>
+    if(location.hash==='#coach')document.querySelector('iframe').src='/#coach'
+    const frame = document.querySelector('section'),
+      box = document.querySelector('main')
+    function resize() {
+      const scale = Math.min(1, (innerWidth - 34) / 390, (innerHeight - 42) / 890)
+      frame.style.transform = `scale(${scale})`
+      box.style.width = 390 * scale + 'px'
+      box.style.height = 890 * scale + 'px'
+    }
+    window.onresize = resize
+    resize()
+  </script>
+</html>

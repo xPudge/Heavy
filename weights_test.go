@@ -1,0 +1,86 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestWeightScope(t *testing.T) {
+	in := weightRequest{Question: "Снизь на 10%", Scope: "Жим", Sets: []plannedSet{
+		{Set: Set{Name: "Жим", Kg: 20, Type: "warmup"}},
+		{Set: Set{Name: "Жим", Kg: 50}, Done: true},
+		{Set: Set{Name: "Жим", Kg: 50}},
+		{Set: Set{Name: "Тяга", Kg: 60}},
+	}}
+	out, ok := localWeights(in)
+	if !ok || len(out.Changes) != 1 || out.Changes[0] != (weightChange{2, 45}) {
+		t.Fatal(out)
+	}
+	for _, change := range []weightChange{{0, 19}, {1, 45}, {3, 55}, {2, 75}, {-1, 2}, {9, 40}} {
+		rejected := checkedWeights(in, Plan{}, weightReply{Changes: []weightChange{{2, 45}, change}}, false)
+		if len(rejected.Changes) > 0 {
+			t.Fatal("unsafe batch", change)
+		}
+	}
+}
+
+func TestWeightModel(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"{\"Answer\":\"Сбавим темп\",\"Changes\":[{\"Index\":0,\"Kg\":37.5}]}"}}]}`+"\n\ndata: [DONE]\n\n")
+	}))
+	defer provider.Close()
+	t.Setenv("AI_URL", provider.URL)
+	t.Setenv("OPENCODE_API_KEY", "test")
+	h := coachServer(func(context.Context, string) ([]Workout, error) { return nil, nil })
+	for _, tc := range []struct {
+		mood, kg int
+		applied  bool
+	}{{3, 40, true}, {1, 40, false}, {3, 15, false}, {2, 36, false}} {
+		body := fmt.Sprintf(`{"Mood":%d,"Question":"Сегодня не выспался","Sets":[{"Name":"Жим","Kg":%d,"Reps":8}]}`, tc.mood, tc.kg)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("POST", "/api/weights", strings.NewReader(body)))
+		var out weightReply
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || (len(out.Changes) > 0) != tc.applied {
+			t.Fatal(tc, w.Body.String())
+		}
+	}
+}
+
+func TestWeightPlanFromRange(t *testing.T) {
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Messages []message }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		response := `{"Answer":"Стартуй с 40–50 кг, 60 кг не форсируй.","Changes":[]}`
+		if len(req.Messages) == 4 {
+			response = `{"Answer":"Оставь два повтора в запасе.","Changes":[{"Index":2,"Kg":40},{"Index":3,"Kg":50}]}`
+		}
+		chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"delta": map[string]string{"content": response}}}})
+		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", chunk)
+	}))
+	defer provider.Close()
+	t.Setenv("AI_URL", provider.URL)
+	t.Setenv("OPENCODE_API_KEY", "test")
+	in := weightRequest{Auto: true, Scope: "Жим", Mood: 3, Sets: []plannedSet{
+		{Set: Set{Name: "Жим", Kg: 20, Type: "warmup"}},
+		{Set: Set{Name: "Жим", Kg: 40}, Done: true},
+		{Set: Set{Name: "Жим", Kg: 50}},
+		{Set: Set{Name: "Жим", Kg: 60}},
+		{Set: Set{Name: "Тяга", Kg: 55}},
+	}}
+	got, err := modelWeights(context.Background(), in, nil, Plan{Week: 2})
+	if err != nil || !got.Assigned || len(got.Changes) != 2 || got.Changes[0] != (weightChange{2, 40}) || got.Changes[1] != (weightChange{3, 50}) {
+		t.Fatal(err, got)
+	}
+	in.Sets[3].Kg = 48
+	got, err = modelWeights(context.Background(), in, nil, Plan{Week: 4, Light: true})
+	if err != nil || got.Assigned || len(got.Changes) != 0 {
+		t.Fatal("increase during deload", err, got)
+	}
+}

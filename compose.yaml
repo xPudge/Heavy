@@ -1,0 +1,44 @@
+services:
+  gateway:
+    build: .
+    environment:
+      SERVICE: gateway
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+    ports:
+      - "${BIND_IP:-127.0.0.1}:8080:8080"
+    depends_on: [journal, coach]
+  coach:
+    build: .
+    environment:
+      SERVICE: coach
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-deepseek-v4.1-flash}
+      AI_URL: ${AI_URL:-https://opencode.ai/inference/go/openai/v1/chat/completions}
+    depends_on: [journal]
+  journal:
+    build: .
+    environment:
+      SERVICE: journal
+      DATABASE_URL: postgres://heavy:${POSTGRES_PASSWORD:-heavy_local}@postgres:5432/heavy?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: heavy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heavy_local}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heavy -d heavy"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no
+volumes:
+  data:
