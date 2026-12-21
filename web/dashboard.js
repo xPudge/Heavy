@@ -109,22 +109,13 @@ function chart() {
   </div>
   <div class="metrics">${metrics.map((label, i) => `<button data-action="metric" data-i="${i}" aria-pressed="${metric === i}">${label}</button>`).join('')}</div></section>`
 }
-function yearReview() {
-  const year = new Date().getFullYear()
-  const items = journal.filter((w) => new Date(w.Date).getFullYear() === year)
-  modal(
-    `<h2>${year} в цифрах</h2><p>Тренировок: ${items.length}</p>${metrics.map((label, i) => `<div class="row history-set">${label}<strong>${metricText(items, i)}</strong></div>`).join('')}`,
-  )
-}
 function profilePage() {
-  const year = String(new Date().getFullYear())
   return `<div class="heading row"><h1>${esc(nickname())}</h1><div class="tools"><button aria-label="Изменить профиль" data-action="profile">${icon('edit')}</button><a href="#journal" aria-label="Дневник">${icon('book')}</a></div></div>
   <div class="identity">${avatar()}<div><h2>${esc(read('name') || 'Мой профиль')}</h2><div class="row">
   <a href="#journal"><small>Тренировки</small>${journal.length}</a><a href="#records"><small>Рекорды</small>${Array.from(historicalBests.values()).reduce((n, labels) => n + labels.length, 0)}</a>
   <a href="#today"><small>Программы</small>${templates().length}</a></div></div></div>
   ${read('bio') ? `<p>${esc(read('bio'))}</p>` : ''}
   ${chart()}<a class="progress-link" href="#progress">${icon('graph')} Прогресс по тренировкам ${icon('right')}</a><h2>Дашборд</h2>
-  <button class="year" data-action="year"><b>${year.slice(0, 2)}<em>${year.slice(2)}</em></b>В ЦИФРАХ</button>
   <div class="pair"><a href="#journal">${icon('book')} Дневник</a><a href="#exercises">${icon('gym')} Упражнения</a><a href="#records">${icon('cup')} Рекорды</a><a href="#coach">${icon('star')} AI-тренер</a></div>
   ${calendar()}`
 }

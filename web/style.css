@@ -1173,31 +1173,6 @@ small + .weight-toggle {
   color: white;
   overflow-wrap: anywhere;
 }
-.year {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  gap: 6px;
-  margin: 16px 0;
-  border-radius: 16px;
-  min-height: 140px;
-  background:
-    radial-gradient(ellipse, #17191b 10%, transparent 87%),
-    radial-gradient(circle, #12436d 2px, transparent 3px) 0 0/14px 14px,
-    #17191b;
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 2px;
-}
-.year b {
-  font-size: 60px;
-  letter-spacing: -2.5px;
-  line-height: 1.1;
-}
-.year em {
-  font-style: normal;
-  color: var(--blue);
-}
 #profile,
 #note {
   display: grid;

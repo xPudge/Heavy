@@ -223,7 +223,7 @@ function session() {
   const editing = draft.template
   const sets = completed()
   const awards = liveBests()
-  return `<div class="session-bar row"><a href="#today" aria-label="Свернуть">${icon('down')}</a>
+  return `<div class="session-bar row"><a href="#home" aria-label="Свернуть">${icon('down')}</a>
  <input id="title" aria-label="Название" maxlength="80" placeholder="${editing ? 'Название программы' : 'Тренировка'}" value="${esc(draft.title)}">
  ${editing ? `<button class="primary" data-action="store">Сохранить</button>` : `<button class="primary" data-action="finish">Закончить</button>`}</div>
  ${editing ? '' : `<div class="summary row"><div><small>Время</small><strong id="clock">${clock(elapsed())}</strong></div><div><small>Объём</small>${volume({ Sets: sets })} кг</div><div><small>Сеты</small>${sets.length}</div></div>`}
@@ -245,7 +245,7 @@ function render() {
   if (!plan) return
   const active = page()
   if (active === 'workout' && !draft) {
-    location.replace('#today')
+    location.replace('#home')
     return
   }
   const tab = ['journal', 'records', 'profile', 'progress'].includes(active)
@@ -398,8 +398,6 @@ document.addEventListener('click', async (e) => {
     case 'metric':
       metric = i
       break
-    case 'year':
-      return yearReview()
     case 'share':
       return shareWorkout(i)
     case 'week':
@@ -511,7 +509,7 @@ document.addEventListener('click', async (e) => {
       dialog.close()
       draft = null
       save('draft', null)
-      location.hash = 'today'
+      location.hash = 'home'
       return
     case 'finish':
       if (!completed().length) return toast('Отметь галочкой выполненные подходы')
@@ -533,7 +531,7 @@ document.addEventListener('click', async (e) => {
         draft = null
         save('draft', null)
         dialog.close()
-        location.hash = 'journal'
+        location.hash = 'home'
         await load()
         toast('Тренировка сохранена')
       } catch {
