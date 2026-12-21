@@ -161,19 +161,74 @@ function results() {
     (rows || '<p>Ничего не найдено. Измени фильтры или добавь своё упражнение.</p>')
   updatePicker()
 }
+function exerciseLineChart(key) {
+  const points = journal
+    .flatMap((w) => {
+      const sets = w.Sets.filter((s) => s.Type !== 'warmup' && s.Name === key)
+      if (!sets.length) return []
+      const top = sets.reduce((b, s) => (s.Kg > b.Kg || (s.Kg === b.Kg && s.Reps > b.Reps) ? s : b))
+      return [{ kg: top.Kg, reps: top.Reps, date: w.Date, title: w.Title || 'Тренировка' }]
+    })
+    .slice(0, 10)
+    .reverse()
+  if (!points.length) return ''
+  const W = 320,
+    H = 148,
+    padX = 28,
+    topY = 30,
+    botY = 118
+  const kgs = points.map((p) => p.kg)
+  const min = Math.min(...kgs),
+    max = Math.max(...kgs)
+  const span = max - min
+  const coords = points.map((p, idx) => {
+    const x = points.length === 1 ? W / 2 : padX + (idx / (points.length - 1)) * (W - padX * 2)
+    const y = span === 0 ? (topY + botY) / 2 : botY - ((p.kg - min) / span) * (botY - topY)
+    return { ...p, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, n: idx + 1 }
+  })
+  const line = coords.map((c) => `${c.x},${c.y}`).join(' ')
+  const area = `${coords[0].x},${botY} ${line} ${coords.at(-1).x},${botY}`
+  return `<div class="ex-chart">
+    <div class="row"><small>Макс. вес по тренировкам</small><b>${fmt(max)} кг</b></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="График максимального веса по тренировкам">
+      <defs>
+        <linearGradient id="exGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2fbaff" stop-opacity="0.32"/>
+          <stop offset="100%" stop-color="#2fbaff" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <line class="ex-grid" x1="12" y1="${topY}" x2="${W - 12}" y2="${topY}"/>
+      <line class="ex-grid" x1="12" y1="${(topY + botY) / 2}" x2="${W - 12}" y2="${(topY + botY) / 2}"/>
+      <line class="ex-grid" x1="12" y1="${botY}" x2="${W - 12}" y2="${botY}"/>
+      ${coords.length > 1 ? `<polygon points="${area}" fill="url(#exGrad)"/><polyline class="ex-line" points="${line}"/>` : ''}
+      ${coords
+        .map(
+          (c) => `<g class="ex-point">
+        <title>Тренировка #${c.n} (${date(c.date)}): ${fmt(c.kg)} кг × ${c.reps}</title>
+        <circle class="ex-dot" cx="${c.x}" cy="${c.y}" r="4.5"/>
+        <text class="ex-val" x="${c.x}" y="${c.y - 10}" text-anchor="middle">${fmt(c.kg)}</text>
+        <text class="ex-num" x="${c.x}" y="${botY + 18}" text-anchor="middle">#${c.n}</text>
+      </g>`,
+        )
+        .join('')}
+    </svg>
+  </div>`
+}
 function exerciseInfo(i) {
   const x = catalog[i]
   if (!x) return toast('Упражнения больше нет в каталоге')
-  const previous = previousSets(exerciseKey(x))
+  const key = exerciseKey(x)
+  const previous = previousSets(key)
   modal(`<h2>${esc(x.name)}</h2><small>${x.muscle} · ${x.equipment}</small>
     <p>${
       previous.length
         ? 'Последний раз: ' + previous.map((s) => `${s.Kg} кг × ${s.Reps}`).join(', ')
         : 'Ещё нет результатов'
     }</p>
-    ${previous.length ? `<button class="progress-link" data-action="open-exercise-progress" data-name="${esc(exerciseKey(x))}">${icon('graph')} Прогресс упражнения ${icon('right')}</button>` : ''}
-    ${recordBook.has(exerciseKey(x)) ? `<details class="personal"><summary>Личные рекорды</summary>${recordStats(exerciseKey(x))}</details>` : ''}
-    ${selectedNames().includes(exerciseKey(x)) ? '' : `<button class="primary" data-action="pick-exercise" data-i="${i}">${selected.has(i) ? 'Снять выбор' : page() === 'exercises' ? 'Выбрать' : 'Добавить в тренировку'}</button>`}`)
+    ${exerciseLineChart(key)}
+    ${previous.length ? `<button class="progress-link" data-action="open-exercise-progress" data-name="${esc(key)}">${icon('graph')} Прогресс упражнения ${icon('right')}</button>` : ''}
+    ${recordBook.has(key) ? `<details class="personal"><summary>Личные рекорды</summary>${recordStats(key)}</details>` : ''}
+    ${selectedNames().includes(key) ? '' : `<button class="primary" data-action="pick-exercise" data-i="${i}">${selected.has(i) ? 'Снять выбор' : page() === 'exercises' ? 'Выбрать' : 'Добавить в тренировку'}</button>`}`)
 }
 function toggle(i) {
   if (selected.has(i)) selected.delete(i)

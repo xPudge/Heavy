@@ -1249,6 +1249,57 @@ aside {
   flex: none;
   color: var(--muted);
 }
+.ex-chart {
+  background: #12151b;
+  border: 1px solid #262c36;
+  border-radius: 14px;
+  padding: 12px 12px 6px;
+  margin: 12px 0 14px;
+}
+.ex-chart .row {
+  margin-bottom: 4px;
+}
+.ex-chart b {
+  font-size: 14px;
+  color: #52b6ff;
+}
+.ex-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.ex-grid {
+  stroke: #232832;
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.ex-line {
+  fill: none;
+  stroke: #2fbaff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ex-dot {
+  fill: #12151b;
+  stroke: #2fbaff;
+  stroke-width: 2.5;
+  transition: r 0.15s, fill 0.15s;
+}
+.ex-point:hover .ex-dot {
+  fill: #2fbaff;
+  r: 6;
+}
+.ex-val {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.ex-num {
+  fill: var(--muted);
+  font-size: 10px;
+}
 .progress-row {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
