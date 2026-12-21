@@ -93,6 +93,30 @@ func localWeights(in weightRequest) (weightReply, bool) {
 	return out, true
 }
 
+func validateAddSets(in weightRequest, p Plan, adds []Set) ([]Set, bool) {
+	if len(adds) == 0 {
+		return nil, true
+	}
+	if p.Rest || len(adds) > 10 || len(in.Sets)+len(adds) > 150 {
+		return nil, false
+	}
+	validNames := make(map[string]bool, len(in.Sets))
+	for _, s := range in.Sets {
+		validNames[s.Name] = true
+	}
+	out := make([]Set, 0, len(adds))
+	for _, add := range adds {
+		if add.Name == "" && in.Scope != "" {
+			add.Name = in.Scope
+		}
+		if !validNames[add.Name] || (in.Scope != "" && add.Name != in.Scope) || add.Kg < 0 || add.Kg > 1000 || add.Reps < 1 || add.Reps > 500 {
+			return nil, false
+		}
+		out = append(out, add)
+	}
+	return out, true
+}
+
 func checkedWeights(in weightRequest, p Plan, out weightReply, local bool) weightReply {
 	seen := make(map[int]bool)
 	reject := weightReply{Answer: "Вес не изменён. Проверь выбранное упражнение и укажи посильный вес в кг. В разгрузку я не повышаю нагрузку."}
@@ -115,26 +139,11 @@ func checkedWeights(in weightRequest, p Plan, out weightReply, local bool) weigh
 			}
 		}
 	}
-	if len(out.AddSets) > 0 {
-		if p.Rest || len(out.AddSets) > 10 || len(in.Sets)+len(out.AddSets) > 150 {
-			return reject
-		}
-		validNames := make(map[string]bool)
-		for _, s := range in.Sets {
-			validNames[s.Name] = true
-		}
-		filtered := out.AddSets[:0]
-		for _, add := range out.AddSets {
-			if add.Name == "" && in.Scope != "" {
-				add.Name = in.Scope
-			}
-			if !validNames[add.Name] || (in.Scope != "" && add.Name != in.Scope) || add.Kg < 0 || add.Kg > 1000 || add.Reps < 1 || add.Reps > 500 {
-				return reject
-			}
-			filtered = append(filtered, add)
-		}
-		out.AddSets = filtered
+	validated, ok := validateAddSets(in, p, out.AddSets)
+	if !ok {
+		return reject
 	}
+	out.AddSets = validated
 	if in.Auto && !p.Rest {
 		// Input weights already include the cycle adjustment. Keep them for omitted sets.
 		for i, s := range in.Sets {

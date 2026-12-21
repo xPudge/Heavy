@@ -427,12 +427,6 @@ document.addEventListener('click', async (e) => {
       }
       window.scrollTo({ top: 0, behavior: 'smooth' })
       break
-    case 'show-progress':
-      progressExercise = exerciseKey(catalog[i])
-      progressMode = 0
-      dialog.close()
-      location.hash = 'progress'
-      return
     case 'retry':
       return load()
     case 'auth-tab':

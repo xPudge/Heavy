@@ -190,4 +190,13 @@ func TestMultiUserAuth(t *testing.T) {
 	if !strings.Contains(getStr("journal"), "Alice Day") {
 		t.Fatal("alice should see her workout after re-login")
 	}
+	req, _ := http.NewRequest("DELETE", api.URL+"/api/journal?id=alice001", nil)
+	res, err := client.Do(req)
+	if err != nil || res.StatusCode != 204 {
+		t.Fatal("delete workout failed", err, res)
+	}
+	res.Body.Close()
+	if getStr("journal") != "[]" {
+		t.Fatal("deleted workout still present")
+	}
 }

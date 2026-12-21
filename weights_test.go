@@ -109,3 +109,21 @@ func TestWeight1RMQuestion(t *testing.T) {
 		t.Fatal(err, got)
 	}
 }
+
+func TestWeightRepsAndAddSets(t *testing.T) {
+	in := weightRequest{Scope: "Жим", Sets: []plannedSet{{Set: Set{Name: "Жим", Kg: 50, Reps: 10}}}}
+	out := checkedWeights(in, Plan{Week: 1}, weightReply{
+		Answer:  "Подготовка к проходке",
+		Changes: []weightChange{{Index: 0, Kg: 60, Reps: 3}},
+		AddSets: []Set{{Name: "Жим", Kg: 67.5, Reps: 1}},
+	}, false)
+	if len(out.Changes) != 1 || out.Changes[0].Reps != 3 || len(out.AddSets) != 1 || out.AddSets[0].Kg != 67.5 {
+		t.Fatal(out)
+	}
+	rejected := checkedWeights(in, Plan{Week: 1}, weightReply{
+		AddSets: []Set{{Name: "Чужое упражнение", Kg: 50, Reps: 5}},
+	}, false)
+	if len(rejected.AddSets) != 0 {
+		t.Fatal("should reject unknown exercise in AddSets")
+	}
+}
