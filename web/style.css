@@ -1020,23 +1020,66 @@ aside {
 .bars button {
   position: relative;
   flex: 1;
+  max-width: 58px;
   align-items: flex-end;
+  justify-content: center;
   min-width: 0;
 }
 .bars i {
+  position: relative;
   width: 64%;
   background: var(--blue);
+  border-radius: 4px 4px 0 0;
   transition: height 0.24s;
 }
-.bars small {
+.bars > button > small {
   position: absolute;
   top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
   white-space: nowrap;
   font-size: 11px;
-  left: 0;
 }
 .bars button:hover i {
   background: #7dceff;
+}
+.chart .bars {
+  justify-content: space-around;
+  overflow: visible;
+}
+.chart .bar-tip {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  background: #0d1016;
+  border: 1px solid #2e3848;
+  border-radius: 8px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 10;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.chart .bar-tip b {
+  display: block;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #fff;
+}
+.chart .bar-tip small {
+  position: static;
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+}
+.chart .bars button:hover .bar-tip,
+.chart .bars button:focus .bar-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 .no-data {
   position: absolute;

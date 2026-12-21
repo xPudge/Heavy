@@ -65,47 +65,42 @@ function editProfile() {
     <small>Дневник привязан к cookie этого браузера. Очистка cookie отключит доступ к нему.</small>
     <button class="primary">Сохранить</button></form>`)
 }
-function weeklyData() {
-  const monday = new Date()
-  monday.setHours(0, 0, 0, 0)
-  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-  const weeks = Array.from({ length: period }, (_, i) => {
-    const start = new Date(monday)
-    start.setDate(start.getDate() - (period - 1 - i) * 7)
-    return { start, items: [] }
-  })
-  for (const w of journal) {
-    const time = new Date(w.Date)
-    const week = weeks.findLast((bucket) => bucket.start <= time)
-    if (week) week.items.push(w)
-  }
-  return weeks
+function chartWorkouts() {
+  return journal.slice(0, period).reverse()
 }
 function weekDetails(i) {
-  const { start, items } = weeklyData()[i]
+  const w = chartWorkouts()[i]
+  if (!w) return
   modal(
-    `<h2>Неделя с ${date(start)}</h2>${items.length ? items.map((w) => `<p>${esc(w.Title || 'Тренировка')} · ${metricText([w], metric)}</p>`).join('') : '<p>Нет тренировок</p>'}`,
+    `<h2>${esc(w.Title || 'Тренировка')}</h2><p>${date(w.Date)} · ${metricText([w], metric)}</p>${setHistory(w)}`,
   )
 }
 function chart() {
-  const weeks = weeklyData()
-  const values = weeks.map((w) => total(w.items, metric))
-  const max = Math.max(...values)
+  const workouts = chartWorkouts()
+  const offset = Math.max(0, journal.length - workouts.length)
+  const values = workouts.map((w) => total([w], metric))
+  const max = values.length ? Math.max(...values) : 0
   const unit = metric === 0 ? (max >= 3600 ? 3600 : max >= 60 ? 60 : 1) : 1
   const suffix = metric === 0 ? { 3600: ' ч', 60: ' м', 1: ' с' }[unit] : metric === 1 ? ' кг' : ''
   const step = Math.max(1, Math.ceil(max / unit / 4))
-  return `<section class="chart"><div class="row"><div><b>${metricText(weeks.at(-1).items, metric)}</b> <small>эта неделя</small></div>
-  <select aria-label="Период" id="period">${[
-    [4, '4 недели'],
-    [12, '3 месяца'],
-    [24, '6 месяцев'],
+  const latest = workouts.at(-1)
+  return `<section class="chart"><div class="row"><div><b>${latest ? metricText([latest], metric) : metricText([], metric)}</b> <small>${latest ? esc(latest.Title || 'последняя') : 'нет тренировок'}</small></div>
+  <select aria-label="Количество тренировок" id="period">${[
+    [5, '5 тренировок'],
+    [12, '12 тренировок'],
+    [24, '24 тренировки'],
   ]
     .map(([n, label]) => `<option value="${n}" ${period === n ? 'selected' : ''}>${label}</option>`)
     .join('')}</select></div>
   <div class="plot">
     <div class="scale">${[4, 3, 2, 1, 0].map((k) => `<span>${fmt(k * step)}${suffix}</span>`).join('')}</div>
-    <div class="bars">${weeks.map(({ start, items }, i) => `<button aria-label="${date(start)}: ${metricText(items, metric)}" data-action="week" data-i="${i}"><i style="height:${(100 * values[i]) / (4 * step * unit)}%"></i>${i % (period / 4) === 0 ? `<small>${date(start, { day: 'numeric', month: 'short' })}</small>` : ''}</button>`).join('')}</div>
-    ${!max ? '<span class="no-data">Нет данных за период</span>' : ''}
+    <div class="bars">${workouts
+      .map(
+        (w, i) =>
+          `<button aria-label="${esc(w.Title || 'Тренировка')} (${date(w.Date)}): ${metricText([w], metric)}" data-action="week" data-i="${i}"><i style="height:${Math.max(2, (100 * values[i]) / (4 * step * unit))}%"><span class="bar-tip"><b>${metricText([w], metric)}</b><small>${esc(w.Title || 'Тренировка')}</small></span></i><small>#${offset + i + 1}</small></button>`,
+      )
+      .join('')}</div>
+    ${!max ? '<span class="no-data">Нет тренировок</span>' : ''}
   </div>
   <div class="metrics">${metrics.map((label, i) => `<button data-action="metric" data-i="${i}" aria-pressed="${metric === i}">${label}</button>`).join('')}</div></section>`
 }
