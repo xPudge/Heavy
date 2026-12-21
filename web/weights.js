@@ -250,17 +250,28 @@ async function adjustWeights(question, automatic = false, inlineTarget) {
     const targets = new Map()
     if (assigned)
       proposed.forEach((s, i) => {
-        if (s.Kg !== before[i].Kg) targets.set(i, s.Kg)
+        if (s.Kg !== before[i].Kg) targets.set(i, { Kg: s.Kg, Reps: 0 })
       })
-    for (const { Index, Kg } of result.Changes || []) {
+    for (const { Index, Kg, Reps } of result.Changes || []) {
       if (!rows[Index] || !Number.isFinite(Kg) || Kg < 0 || Kg > 1000) continue
       if (before[Index].Done || before[Index].Type === 'warmup' || (target && before[Index].Name !== target))
         continue
       if (plan.Light && Kg > proposed[Index].Kg) continue
-      targets.set(Index, Kg)
+      targets.set(Index, { Kg, Reps: Reps > 0 && Reps <= 500 ? Reps : 0 })
     }
-    const changes = Array.from(targets, ([Index, Kg]) => ({ Index, Kg })).filter(
-      (c) => before[c.Index].Kg !== c.Kg,
+    const changes = Array.from(targets, ([Index, v]) => ({ Index, Kg: v.Kg, Reps: v.Reps })).filter(
+      (c) => before[c.Index].Kg !== c.Kg || (c.Reps > 0 && before[c.Index].Reps !== c.Reps),
+    )
+    const addedSets = (result.AddSets || []).filter(
+      (s) =>
+        s &&
+        Number.isFinite(s.Kg) &&
+        s.Kg >= 0 &&
+        s.Kg <= 1000 &&
+        s.Reps >= 1 &&
+        s.Reps <= 500 &&
+        (!target || s.Name === target) &&
+        draft.groups.some((g) => g.Name === s.Name),
     )
     const lines = new Set()
     if (assigned)
@@ -271,16 +282,27 @@ async function adjustWeights(question, automatic = false, inlineTarget) {
       })
     if (changes.length) {
       for (const { row } of rows) delete row.undo
-      for (const { Index, Kg } of changes) {
+      for (const { Index, Kg, Reps } of changes) {
         const { row, name } = rows[Index]
         if (row.done || row.Type === 'warmup' || (target && name !== target)) continue
         row.undo = { before: kilos(row), after: Kg }
-        lines.add(`${exerciseByName(name)?.name ?? name}: ${fmt(kilos(row))} → ${fmt(Kg)} кг`)
+        const label = exerciseByName(name)?.name ?? name
+        const repsSuffix = Reps > 0 && Reps !== row.Reps ? ` × ${Reps}` : ''
+        lines.add(`${label}: ${fmt(kilos(row))} → ${fmt(Kg)} кг${repsSuffix}`)
         row.Kg = Kg
+        if (Reps > 0) row.Reps = Reps
       }
       draft.undoWeights = true
     }
-    if (assigned || changes.length) save('draft', draft)
+    if (addedSets.length) {
+      for (const s of addedSets) {
+        const group = draft.groups.find((g) => g.Name === s.Name)
+        if (!group || setCount() >= 150) continue
+        group.rows.push({ Kg: s.Kg, Reps: s.Reps, Type: s.Type || 'normal', done: false })
+        lines.add(`+ ${exerciseByName(s.Name)?.name ?? s.Name}: ${fmt(s.Kg)} кг × ${s.Reps}`)
+      }
+    }
+    if (assigned || changes.length || addedSets.length) save('draft', draft)
     const count = lines.size
     const changeText = count > 2 ? `Обновлено сетов: ${changes.length}.` : [...lines].join('\n')
     let tip = result.Answer === 'Команда принята.' ? (count ? '' : 'Вес уже такой.') : result.Answer

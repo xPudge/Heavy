@@ -18,11 +18,11 @@ func TestWeightScope(t *testing.T) {
 		{Set: Set{Name: "Тяга", Kg: 60}},
 	}}
 	out, ok := localWeights(in)
-	if !ok || len(out.Changes) != 1 || out.Changes[0] != (weightChange{2, 45}) {
+	if !ok || len(out.Changes) != 1 || out.Changes[0] != (weightChange{Index: 2, Kg: 45}) {
 		t.Fatal(out)
 	}
-	for _, change := range []weightChange{{0, 19}, {1, 45}, {3, 55}, {2, 75}, {-1, 2}, {9, 40}} {
-		rejected := checkedWeights(in, Plan{}, weightReply{Changes: []weightChange{{2, 45}, change}}, false)
+	for _, change := range []weightChange{{Index: 0, Kg: 19}, {Index: 1, Kg: 45}, {Index: 3, Kg: 55}, {Index: 2, Kg: 120}, {Index: -1, Kg: 2}, {Index: 9, Kg: 40}} {
+		rejected := checkedWeights(in, Plan{}, weightReply{Changes: []weightChange{{Index: 2, Kg: 45}, change}}, false)
 		if len(rejected.Changes) > 0 {
 			t.Fatal("unsafe batch", change)
 		}
@@ -75,7 +75,7 @@ func TestWeightPlanFromRange(t *testing.T) {
 		{Set: Set{Name: "Тяга", Kg: 55}},
 	}}
 	got, err := modelWeights(context.Background(), in, nil, Plan{Week: 1})
-	if err != nil || !got.Assigned || len(got.Changes) != 2 || got.Changes[0] != (weightChange{2, 40}) || got.Changes[1] != (weightChange{3, 50}) {
+	if err != nil || !got.Assigned || len(got.Changes) != 2 || got.Changes[0] != (weightChange{Index: 2, Kg: 40}) || got.Changes[1] != (weightChange{Index: 3, Kg: 50}) {
 		t.Fatal(err, got)
 	}
 	in.Sets[3].Kg = 48
