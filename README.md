@@ -31,6 +31,7 @@ docker compose ps
 
 - Обычный вид: http://localhost:8080/
 - В рамке телефона (390 × 844): http://localhost:8080/phone/
+- Swagger UI (документация API): http://localhost:8080/swagger/
 - Остановка без потери данных: `docker compose down`
 
 ### Настройка AI-тренера и доступа по сети

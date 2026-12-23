@@ -1,0 +1,421 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Heavy API",
+    "version": "1.0.0",
+    "description": "REST API микросервисного веб-приложения Heavy (gateway, journal, coach) для учёта силовых тренировок с AI-тренером."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "API Gateway (текущий хост)"
+    }
+  ],
+  "tags": [
+    { "name": "Auth (journal)", "description": "Регистрация, вход, выход и текущий пользователь" },
+    { "name": "Journal (journal)", "description": "История, сохранение и удаление тренировок (PostgreSQL + Redis)" },
+    { "name": "Coach (coach)", "description": "Двухнедельная периодизация, расчёт 1ПМ, подбор весов и AI-чат" }
+  ],
+  "paths": {
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Auth (journal)"],
+        "summary": "Проверить текущую сессию",
+        "responses": {
+          "200": {
+            "description": "Статус авторизации",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth (journal)"],
+        "summary": "Регистрация нового пользователя",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Аккаунт создан, установлена HttpOnly cookie heavy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "400": { "description": "Некорректный логин или пароль" },
+          "409": { "description": "Логин уже занят" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth (journal)"],
+        "summary": "Вход в аккаунт",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AuthRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешный вход, установлена HttpOnly cookie heavy",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AuthResponse" }
+              }
+            }
+          },
+          "401": { "description": "Неверный логин или пароль" }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Auth (journal)"],
+        "summary": "Выход из аккаунта",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "type": "object", "example": {} }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Cookie очищена" }
+        }
+      }
+    },
+    "/api/journal": {
+      "get": {
+        "tags": ["Journal (journal)"],
+        "summary": "Получить историю тренировок текущего пользователя",
+        "description": "Читает кэш из Redis (TTL 30 сек), при промахе — из PostgreSQL.",
+        "responses": {
+          "200": {
+            "description": "Список тренировок (от новых к старым)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/Workout" }
+                }
+              }
+            }
+          },
+          "503": { "description": "Хранилище недоступно" }
+        }
+      },
+      "post": {
+        "tags": ["Journal (journal)"],
+        "summary": "Сохранить завершённую тренировку",
+        "description": "Валидирует поля, сохраняет в PostgreSQL (с защитой от дублей) и сбрасывает кэш в Redis.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WorkoutInput" }
+            }
+          }
+        },
+        "responses": {
+          "204": { "description": "Тренировка сохранена" },
+          "400": { "description": "Ошибка валидации полей" },
+          "503": { "description": "Ошибка сохранения" }
+        }
+      },
+      "delete": {
+        "tags": ["Journal (journal)"],
+        "summary": "Удалить тренировку по ID",
+        "description": "Удаляет запись из PostgreSQL и сбрасывает кэш в Redis.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "minLength": 8, "maxLength": 64 },
+            "description": "Идентификатор тренировки"
+          }
+        ],
+        "responses": {
+          "204": { "description": "Тренировка удалена" },
+          "400": { "description": "Некорректный ID" },
+          "503": { "description": "Ошибка удаления" }
+        }
+      }
+    },
+    "/api/plan": {
+      "get": {
+        "tags": ["Coach (coach)"],
+        "summary": "Рассчитать план нагрузки и неделю цикла",
+        "description": "Возвращает фазу двухнедельного цикла (1 — тяжёлая, 2 — лёгкая), рекомендации по подходам и весам.",
+        "parameters": [
+          {
+            "name": "mood",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 },
+            "description": "Самочувствие от 1 (плохо) до 5 (отлично)"
+          },
+          {
+            "name": "load",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["heavy", "light", "rest"] },
+            "description": "Принудительная корректировка нагрузки"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Рассчитанный план",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Plan" }
+              }
+            }
+          },
+          "400": { "description": "Некорректный параметр mood" }
+        }
+      },
+      "post": {
+        "tags": ["Coach (coach)"],
+        "summary": "Подобрать нагрузку с помощью AI",
+        "parameters": [
+          {
+            "name": "mood",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "Exercises": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "example": ["Barbell Bench Press - Medium Grip"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "План, адаптированный AI",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Plan" }
+              }
+            }
+          },
+          "502": { "description": "AI-провайдер недоступен" },
+          "503": { "description": "Ключ OPENCODE_API_KEY не задан" }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "tags": ["Coach (coach)"],
+        "summary": "Потоковый чат с AI-тренером (NDJSON)",
+        "parameters": [
+          {
+            "name": "mood",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["Question"],
+                "properties": {
+                  "Question": { "type": "string", "example": "Какой максимум на 1 раз я могу взять в жиме?" },
+                  "Exercises": { "type": "array", "items": { "type": "string" }, "example": ["Жим штанги лёжа"] },
+                  "History": { "type": "array", "items": { "type": "object" }, "example": [] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Поток событий NDJSON (status, delta, done, error)",
+            "content": {
+              "application/x-ndjson": {
+                "schema": { "type": "string" }
+              }
+            }
+          },
+          "400": { "description": "Некорректный запрос" },
+          "503": { "description": "AI-тренер отключён" }
+        }
+      }
+    },
+    "/api/weights": {
+      "post": {
+        "tags": ["Coach (coach)"],
+        "summary": "Подбор/корректировка весов, повторов, расчёт 1ПМ и добавление сетов",
+        "description": "Принимает текущую незаконченную тренировку, рассчитывает estimated1RM и выполняет локальные или AI-команды с серверной валидацией.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WeightRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ответ тренера и валидированный список изменений",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WeightReply" }
+              }
+            }
+          },
+          "400": { "description": "Некорректные данные тренировки" },
+          "502": { "description": "AI-провайдер недоступен" }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuthRequest": {
+        "type": "object",
+        "required": ["Username", "Password"],
+        "properties": {
+          "Username": { "type": "string", "example": "maxim" },
+          "Password": { "type": "string", "example": "secret123" }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "authenticated": { "type": "boolean", "example": true },
+          "username": { "type": "string", "example": "maxim" }
+        }
+      },
+      "Set": {
+        "type": "object",
+        "required": ["Name", "Kg", "Reps"],
+        "properties": {
+          "Name": { "type": "string", "example": "Жим штанги лёжа" },
+          "Kg": { "type": "number", "example": 60 },
+          "Reps": { "type": "integer", "example": 8 },
+          "Type": { "type": "string", "enum": ["", "normal", "warmup", "failure", "drop"], "example": "normal" }
+        }
+      },
+      "WorkoutInput": {
+        "type": "object",
+        "required": ["ID", "Mood", "Sets"],
+        "properties": {
+          "ID": { "type": "string", "example": "workout-001" },
+          "Title": { "type": "string", "example": "Грудь и спина" },
+          "Mood": { "type": "integer", "minimum": 1, "maximum": 5, "example": 4 },
+          "Seconds": { "type": "integer", "example": 2400 },
+          "Sets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Set" }
+          }
+        }
+      },
+      "Workout": {
+        "allOf": [
+          { "$ref": "#/components/schemas/WorkoutInput" },
+          {
+            "type": "object",
+            "properties": {
+              "Date": { "type": "string", "format": "date-time" }
+            }
+          }
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "Week": { "type": "integer", "example": 1 },
+          "Count": { "type": "integer", "example": 3 },
+          "Mood": { "type": "integer", "example": 3 },
+          "Light": { "type": "boolean", "example": false },
+          "Rest": { "type": "boolean", "example": false },
+          "Online": { "type": "boolean", "example": true },
+          "Reason": { "type": "string" },
+          "Suggestions": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/Set" } }
+        }
+      },
+      "WeightRequest": {
+        "type": "object",
+        "required": ["Mood", "Sets"],
+        "properties": {
+          "Question": { "type": "string", "example": "Снизь на 10%" },
+          "Scope": { "type": "string", "example": "Жим штанги лёжа" },
+          "Mood": { "type": "integer", "minimum": 1, "maximum": 5, "example": 4 },
+          "Load": { "type": "string", "enum": ["heavy", "light", "rest"], "example": "heavy" },
+          "Auto": { "type": "boolean", "example": false },
+          "Sets": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                { "$ref": "#/components/schemas/Set" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "Done": { "type": "boolean", "example": false }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "WeightReply": {
+        "type": "object",
+        "properties": {
+          "Answer": { "type": "string" },
+          "Assigned": { "type": "boolean" },
+          "Changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "Index": { "type": "integer" },
+                "Kg": { "type": "number" },
+                "Reps": { "type": "integer" }
+              }
+            }
+          },
+          "AddSets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Set" }
+          }
+        }
+      }
+    }
+  }
+}
