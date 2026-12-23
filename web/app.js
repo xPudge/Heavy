@@ -250,13 +250,13 @@ function sessionGroup(g, i, awards) {
         const prev = previousRow(g, j, previous)
         const type = s.Type || 'normal'
         const [symbol, label] = setTypes[type]
-        return `<div class="set ${s.done ? 'done' : ''}" data-set="${j}">
+        const pr = awards.get(s)
+        return `<div class="set ${s.done ? 'done' : ''} ${pr ? 'has-record' : ''}" data-set="${j}">
         <button class="ordinal ${type}" data-action="set-menu" data-i="${i}" aria-label="${label}, строка ${j + 1}. Изменить тип или удалить">${type === 'normal' ? ++number : symbol}</button>
         ${prev ? `<button class="previous" data-action="previous" aria-label="Повторить ${prev.Kg} кг на ${prev.Reps}" ${s.done ? 'disabled' : ''}>${prev.Kg} × ${prev.Reps}</button>` : '<span class="previous">—</span>'}
         <input aria-label="Вес" inputmode="decimal" data-field="Kg" value="${esc(s.Kg)}" ${s.done ? 'disabled' : ''}>
         <input aria-label="Повторы" inputmode="numeric" data-field="Reps" value="${esc(s.Reps)}" ${s.done ? 'disabled' : ''}>
-          ${editing ? '' : `<button class="mark" aria-pressed="${s.done}" aria-label="Подход выполнен" data-action="check">${icon('check')}</button>`}
-          ${recordBadge(awards.get(s))}
+          ${editing ? '' : `<button class="mark" aria-pressed="${s.done}" aria-label="${pr ? 'Подход выполнен · Рекорд: ' + pr.join(', ') : 'Подход выполнен'}" title="${pr ? 'Рекорд · ' + pr.join(' · ') : ''}" data-action="check">${icon('check')}${pr ? `<span class="pr-dot">${icon('cup')}</span>` : ''}</button>`}
       </div>`
       })
       .join('')}

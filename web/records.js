@@ -56,7 +56,7 @@ function liveBests() {
 }
 
 function recordBadge(labels) {
-  return labels ? `<div class="record-badge">${icon('cup')} Рекорд · ${labels.join(' · ')}</div>` : ''
+  return labels ? `<span class="record-badge" title="Рекорд · ${labels.join(' · ')}">${icon('cup')} ${labels.join(' · ')}</span>` : ''
 }
 
 function recordStats(name) {

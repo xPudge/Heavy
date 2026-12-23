@@ -483,16 +483,47 @@ dialog {
   background: #342e21;
 }
 .record-badge {
-  grid-column: 1/-1;
-  font-size: 12px;
-  font-weight: 800;
-  text-align: left;
-  padding: 4px 0 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 206, 102, 0.14);
+  color: #ffce66;
+  vertical-align: middle;
 }
 .record-badge svg,
 .personal svg {
-  width: 17px;
-  height: 17px;
+  width: 14px;
+  height: 14px;
+}
+.set .mark {
+  position: relative;
+}
+.set.has-record .mark {
+  box-shadow: 0 0 0 1.5px #ffce66;
+}
+.pr-dot {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #14171d;
+  border: 1.5px solid #ffce66;
+  color: #ffce66;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.pr-dot svg {
+  width: 11px;
+  height: 11px;
 }
 .record-stats .row,
 .history-set {
