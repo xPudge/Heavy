@@ -211,7 +211,7 @@ async function adjustWeights(question, automatic = false, inlineTarget) {
   const last = group?.rows.filter((s) => s.done).sort((a, b) => b.finishedAt - a.finishedAt)[0]
   const history = turns
     .filter((t) => t.workout === id)
-    .slice(-3)
+    .slice(-39)
     .map((t) => ({
       Question: t.exercise ? `${t.exercise}: ${t.Question}` : t.Question,
       Answer: t.Answer,
@@ -326,7 +326,7 @@ async function adjustWeights(question, automatic = false, inlineTarget) {
     turns = [
       ...turns,
       { Question: question, Answer: answer, weights, workout: id, exercise: target, at: Date.now() },
-    ].slice(-20)
+    ].slice(-50)
     save('turns', turns)
     if (page() !== 'coach' && !(dialog.open && $('#live-chat')))
       toast(lines.size ? 'Веса обновлены' : 'Тренер ответил')

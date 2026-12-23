@@ -251,12 +251,17 @@ function sessionGroup(g, i, awards) {
         const type = s.Type || 'normal'
         const [symbol, label] = setTypes[type]
         const pr = awards.get(s)
+        const ordinalText = type === 'normal' ? ++number : symbol
         return `<div class="set ${s.done ? 'done' : ''} ${pr ? 'has-record' : ''}" data-set="${j}">
-        <button class="ordinal ${type}" data-action="set-menu" data-i="${i}" aria-label="${label}, строка ${j + 1}. Изменить тип или удалить">${type === 'normal' ? ++number : symbol}</button>
+        ${
+          pr && !editing
+            ? `<button class="ordinal pr-cup" data-action="pr-details" data-group="${i}" data-set="${j}" aria-label="Новый рекорд">${icon('cup')}</button>`
+            : `<button class="ordinal ${type}" data-action="set-menu" data-i="${i}" aria-label="${label}, строка ${j + 1}. Изменить тип или удалить">${ordinalText}</button>`
+        }
         ${prev ? `<button class="previous" data-action="previous" aria-label="Повторить ${prev.Kg} кг на ${prev.Reps}" ${s.done ? 'disabled' : ''}>${prev.Kg} × ${prev.Reps}</button>` : '<span class="previous">—</span>'}
         <input aria-label="Вес" inputmode="decimal" data-field="Kg" value="${esc(s.Kg)}" ${s.done ? 'disabled' : ''}>
         <input aria-label="Повторы" inputmode="numeric" data-field="Reps" value="${esc(s.Reps)}" ${s.done ? 'disabled' : ''}>
-          ${editing ? '' : `<button class="mark" aria-pressed="${s.done}" aria-label="${pr ? 'Подход выполнен · Рекорд: ' + pr.join(', ') : 'Подход выполнен'}" title="${pr ? 'Рекорд · ' + pr.join(' · ') : ''}" data-action="check">${icon('check')}${pr ? `<span class="pr-dot">${icon('cup')}</span>` : ''}</button>`}
+          ${editing ? '' : `<button class="mark" aria-pressed="${s.done}" aria-label="Подход выполнен" data-action="check">${icon('check')}</button>`}
       </div>`
       })
       .join('')}
@@ -554,6 +559,11 @@ document.addEventListener('click', async (e) => {
       return
     case 'set-menu':
       return setMenu(i, Number(btn.closest('[data-set]').dataset.set))
+    case 'pr-details':
+      $('#pr-banner')?.classList.remove('show')
+      return openRecordModal(Number(btn.dataset.group), Number(btn.dataset.set))
+    case 'pr-to-set-menu':
+      return setMenu(Number(btn.dataset.group), Number(btn.dataset.set))
     case 'set-type':
       row(btn).Type = btn.dataset.type
       save('draft', draft)
@@ -582,7 +592,10 @@ document.addEventListener('click', async (e) => {
       break
     }
     case 'check': {
-      const s = row(btn),
+      const groupIdx = Number(btn.closest('[data-group]').dataset.group)
+      const setIdx = Number(btn.closest('[data-set]').dataset.set)
+      const group = draft.groups[groupIdx]
+      const s = group.rows[setIdx],
         kg = String(s.Kg).replace(',', '.'),
         reps = Number(s.Reps)
       if (!validRow(s)) return toast('Вес 0–1000 кг, повторы 1–500')
@@ -591,6 +604,10 @@ document.addEventListener('click', async (e) => {
       s.done = !s.done
       s.finishedAt = s.done ? Date.now() : 0
       save('draft', draft)
+      if (s.done) {
+        const pr = liveBests().get(s)
+        if (pr) showPRBanner(exerciseLabel(group.Name), recordDetails(group.Name, s, pr), groupIdx, setIdx)
+      }
       break
     }
     case 'cancel':
@@ -706,7 +723,7 @@ document.addEventListener('submit', async (e) => {
   try {
     const response = await api(
       'chat?mood=' + mood + '&load=' + (plan.Rest ? 'rest' : plan.Light ? 'light' : 'heavy'),
-      post({ Question: q, History: turns.slice(-4), Exercises: selectedNames() }),
+      post({ Question: q, History: turns.slice(-20), Exercises: selectedNames() }),
     )
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
     while (true) {
@@ -724,7 +741,7 @@ document.addEventListener('submit', async (e) => {
       log.lastChild.scrollIntoView({ block: 'center' })
     }
     if (!done) throw Error()
-    turns = [...turns, { Question: q, Answer: brief(answer) }].slice(-20)
+    turns = [...turns, { Question: q, Answer: brief(answer) }].slice(-50)
     save('turns', turns)
     input.value = ''
   } catch {

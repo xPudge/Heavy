@@ -184,7 +184,7 @@ func coachServer(history historyFunc) http.Handler {
 			History   []turn
 			Exercises []string
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&input) != nil || len(input.Exercises) > 150 {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 262144)).Decode(&input) != nil || len(input.Exercises) > 150 {
 			http.Error(w, "invalid request", 400)
 			return
 		}
@@ -199,7 +199,7 @@ func coachServer(history historyFunc) http.Handler {
 			send(w, result)
 			return
 		}
-		if len(input.History) > 4 || strings.TrimSpace(input.Question) == "" || len(input.Question) > 3000 {
+		if len(input.History) > 40 || strings.TrimSpace(input.Question) == "" || len(input.Question) > 3000 {
 			http.Error(w, "invalid question", 400)
 			return
 		}
