@@ -5,6 +5,7 @@ const icons = {
   edit: 'M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4',
   down: 'm5 9 7 7 7-7',
   search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6',
+  logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9',
   trash: 'M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 11v6m4-6v6',
   note: 'M14 3H5v18h11M14 3v6h6l-6-6M20 9v4m-3 4h6m-3-3v6',
   clipboard: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM8 12h8m-8 4h6',

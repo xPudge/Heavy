@@ -1525,15 +1525,43 @@ body[data-screen='auth'] nav {
   color: #fff;
 }
 .logout-btn {
-  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
   border-radius: 8px;
-  background: #252830;
+  background: #2b1d20;
+  border: 1px solid #4d2930;
   color: #ff8a8a;
   font-size: 13px;
   font-weight: 600;
 }
-.logout-btn:hover {
-  background: #332226;
+.logout-btn svg,
+.logout-full svg {
+  width: 16px;
+  height: 16px;
+}
+.logout-btn:hover,
+.logout-full:hover {
+  background: #3a2328;
+}
+.logout-icon {
+  color: #ff8a8a;
+}
+.logout-full {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  min-height: 46px;
+  border-radius: 12px;
+  background: #2b1d20;
+  border: 1px solid #4d2930;
+  color: #ff8a8a;
+  font-size: 15px;
+  font-weight: 700;
 }
 .progress-row {
   padding: 16px 0;

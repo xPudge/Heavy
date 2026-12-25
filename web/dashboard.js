@@ -94,15 +94,16 @@ function chart() {
   <div class="metrics">${metrics.map((label, i) => `<button data-action="metric" data-i="${i}" aria-pressed="${metric === i}">${label}</button>`).join('')}</div></section>`
 }
 function profilePage() {
-  return `<div class="heading row"><h1>${esc(nickname())}</h1><div class="tools"><button aria-label="Изменить профиль" data-action="profile">${icon('edit')}</button><a href="#journal" aria-label="Дневник">${icon('book')}</a></div></div>
+  return `<div class="heading row"><h1>${esc(nickname())}</h1><div class="tools"><button aria-label="Изменить профиль" data-action="profile">${icon('edit')}</button><a href="#journal" aria-label="Дневник">${icon('book')}</a><button class="logout-icon" aria-label="Выйти из аккаунта" title="Выйти из аккаунта" data-action="${authUser ? 'logout' : 'open-auth'}">${icon('logout')}</button></div></div>
   <div class="identity">${avatar()}<div><h2>${esc(read('name') || (authUser ? '@' + authUser : 'Мой профиль'))}</h2><div class="row">
   <a href="#journal"><small>Тренировки</small>${journal.length}</a><a href="#records"><small>Рекорды</small>${Array.from(historicalBests.values()).reduce((n, labels) => n + labels.length, 0)}</a>
   <a href="#today"><small>Программы</small>${templates().length}</a></div></div></div>
   ${read('bio') ? `<p>${esc(read('bio'))}</p>` : ''}
-  <div class="account-bar">${authUser ? `<small>Аккаунт: <strong>@${esc(authUser)}</strong></small><button class="logout-btn" data-action="logout">Выйти</button>` : `<small>Гостевой режим</small><button class="link" data-action="open-auth">Войти / Регистрация</button>`}</div>
+  <div class="account-bar">${authUser ? `<small>Аккаунт: <strong>@${esc(authUser)}</strong></small><button class="logout-btn" data-action="logout">${icon('logout')} Выйти</button>` : `<small>Гостевой режим</small><button class="link" data-action="open-auth">Войти / Регистрация</button>`}</div>
   ${chart()}<a class="progress-link" href="#progress">${icon('graph')} Прогресс по тренировкам ${icon('right')}</a><h2>Дашборд</h2>
   <div class="pair"><a href="#journal">${icon('book')} Дневник</a><a href="#exercises">${icon('gym')} Упражнения</a><a href="#records">${icon('cup')} Рекорды</a><a href="#coach">${icon('star')} AI-тренер</a></div>
-  ${calendar()}`
+  ${calendar()}
+  <button class="logout-full" data-action="${authUser ? 'logout' : 'open-auth'}">${icon('logout')} ${authUser ? 'Выйти из аккаунта' : 'Войти или зарегистрироваться'}</button>`
 }
 
 let progressExercise = '',
