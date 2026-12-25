@@ -1,7 +1,13 @@
-let catalog = []
+let catalog = [],
+  savedTemplates = []
 const selected = new Set()
 const filters = { search: '', muscle: '', equipment: '' }
-const templates = () => read('templates') || []
+const templates = () => savedTemplates
+function saveTemplates(list) {
+  savedTemplates = list
+  save('templates', list)
+  api('templates', post(list)).catch(() => {})
+}
 // Existing sets, templates and rest preferences use the original exercise name.
 const exerciseKey = (x) => x.key ?? x.name
 const exerciseByName = (name) => catalog.find((x) => exerciseKey(x) === name)
@@ -55,10 +61,10 @@ function program() {
 }
 
 function moveProgram(from, to) {
-  const list = templates()
+  const list = [...templates()]
   if (from === to || !list[from] || !list[to]) return
   list.splice(to, 0, list.splice(from, 1)[0])
-  save('templates', list)
+  saveTemplates(list)
   render()
 }
 
@@ -304,11 +310,11 @@ function storeTemplate() {
       delete s.cycleLight
     }
   }
-  const list = templates()
+  const list = [...templates()]
   const index = list.findIndex((item) => item.id === t.id)
   if (index === -1) list.unshift(t)
   else list[index] = t
-  save('templates', list)
+  saveTemplates(list)
   if (draft.template) {
     draft = null
     save('draft', null)
@@ -367,10 +373,7 @@ function builderAction(action, i, btn) {
         `<h2>Удалить программу?</h2><p>${esc(templates()[i].title)}</p><button class="primary" data-action="confirm-delete" data-i="${i}">Удалить</button>`,
       )
     case 'confirm-delete':
-      save(
-        'templates',
-        templates().filter((_, j) => j !== i),
-      )
+      saveTemplates(templates().filter((_, j) => j !== i))
       dialog.close()
       return render()
     case 'new-template':

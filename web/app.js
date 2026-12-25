@@ -79,6 +79,7 @@ function syncUserState() {
   turns = read('turns') || []
   mood = read('mood')?.day === day() ? read('mood').score : 3
   progressExercise = ''
+  savedTemplates = read('templates') || []
   if (baseCatalog.length) catalog = [...baseCatalog, ...(read('custom') || [])]
 }
 function authScreen() {
@@ -117,6 +118,13 @@ async function load() {
       return authScreen()
     }
     journal = await (await api('journal')).json()
+    const serverTemplates = await (await api('templates')).json()
+    if (Array.isArray(serverTemplates) && serverTemplates.length) {
+      savedTemplates = serverTemplates
+      save('templates', savedTemplates)
+    } else if (savedTemplates.length) {
+      saveTemplates(savedTemplates)
+    }
     indexRecords(journal)
     plan = await (await api('plan?mood=' + mood)).json()
     const ai = read('ai')

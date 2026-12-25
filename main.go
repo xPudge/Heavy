@@ -61,7 +61,7 @@ func gateway(journal, coach http.Handler) http.Handler {
 		}
 		r.Header.Set("X-Athlete", c.Value)
 		r.Header.Del("Cookie")
-		if strings.HasPrefix(r.URL.Path, "/api/journal") {
+		if strings.HasPrefix(r.URL.Path, "/api/journal") || strings.HasPrefix(r.URL.Path, "/api/templates") {
 			journal.ServeHTTP(w, r)
 		} else {
 			coach.ServeHTTP(w, r)

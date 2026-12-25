@@ -42,11 +42,12 @@ type userRecord struct {
 	Athlete  string
 }
 type store struct {
-	db     *sql.DB
-	cache  *redis.Client
-	mu     sync.Mutex
-	memory map[string][]Workout
-	users  map[string]userRecord
+	db        *sql.DB
+	cache     *redis.Client
+	mu        sync.Mutex
+	memory    map[string][]Workout
+	users     map[string]userRecord
+	templates map[string]json.RawMessage
 }
 
 func connect() *store {
@@ -60,7 +61,10 @@ func connect() *store {
  CREATE INDEX IF NOT EXISTS history ON workouts(athlete,finished DESC);
  CREATE TABLE IF NOT EXISTS users (
  username text PRIMARY KEY, pass_hash text NOT NULL, athlete text NOT NULL UNIQUE,
- created_at timestamptz NOT NULL DEFAULT now())`)
+ created_at timestamptz NOT NULL DEFAULT now());
+ CREATE TABLE IF NOT EXISTS templates (
+ athlete text PRIMARY KEY, data jsonb NOT NULL DEFAULT '[]',
+ updated_at timestamptz NOT NULL DEFAULT now())`)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -240,6 +244,40 @@ func (s *store) userByAthlete(ctx context.Context, athlete string) (string, erro
 	return username, err
 }
 
+func (s *store) getTemplates(ctx context.Context, athlete string) (json.RawMessage, error) {
+	if s.memory != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if raw, ok := s.templates[athlete]; ok && len(raw) > 0 {
+			return raw, nil
+		}
+		return json.RawMessage("[]"), nil
+	}
+	var b []byte
+	err := s.db.QueryRowContext(ctx, `SELECT data FROM templates WHERE athlete=$1`, athlete).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return json.RawMessage("[]"), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(b), nil
+}
+
+func (s *store) saveTemplates(ctx context.Context, athlete string, raw json.RawMessage) error {
+	if s.memory != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.templates == nil {
+			s.templates = make(map[string]json.RawMessage)
+		}
+		s.templates[athlete] = append(json.RawMessage(nil), raw...)
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO templates(athlete, data, updated_at) VALUES($1,$2,now()) ON CONFLICT(athlete) DO UPDATE SET data=EXCLUDED.data, updated_at=now()`, athlete, string(raw))
+	return err
+}
+
 func setAuthCookie(w http.ResponseWriter, athlete string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "heavy",
@@ -303,6 +341,28 @@ func journalServer(s *store) http.Handler {
 		}
 		if s.remove(r.Context(), r.Header.Get("X-Athlete"), id) != nil {
 			http.Error(w, "delete failed", 503)
+			return
+		}
+		w.WriteHeader(204)
+	})
+	m.HandleFunc("GET /api/templates", func(w http.ResponseWriter, r *http.Request) {
+		raw, err := s.getTemplates(r.Context(), r.Header.Get("X-Athlete"))
+		if err != nil {
+			http.Error(w, "templates unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(raw)
+	})
+	m.HandleFunc("POST /api/templates", func(w http.ResponseWriter, r *http.Request) {
+		var list []json.RawMessage
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&list) != nil || len(list) > 100 {
+			http.Error(w, "invalid templates", 400)
+			return
+		}
+		raw, _ := json.Marshal(list)
+		if s.saveTemplates(r.Context(), r.Header.Get("X-Athlete"), raw) != nil {
+			http.Error(w, "save failed", 503)
 			return
 		}
 		w.WriteHeader(204)

@@ -172,14 +172,20 @@ func TestMultiUserAuth(t *testing.T) {
 	if !strings.Contains(getStr("journal"), "Alice Day") {
 		t.Fatal("alice should see her workout")
 	}
+	if postJSON("templates", `[{"id":"t1","title":"Грудь","groups":[{"Name":"Bench","rows":[{"Kg":60,"Reps":8}]}]}]`) != 204 {
+		t.Fatal("alice save templates failed")
+	}
+	if !strings.Contains(getStr("templates"), "Грудь") {
+		t.Fatal("alice should see her templates")
+	}
 	if postJSON("auth/logout", `{}`) != 204 {
 		t.Fatal("logout failed")
 	}
 	if postJSON("auth/register", `{"Username":"bob","Password":"secret2"}`) != 200 {
 		t.Fatal("register bob failed")
 	}
-	if getStr("journal") != "[]" {
-		t.Fatal("bob should not see alice workouts")
+	if getStr("journal") != "[]" || getStr("templates") != "[]" {
+		t.Fatal("bob should not see alice workouts or templates")
 	}
 	if postJSON("auth/login", `{"Username":"alice","Password":"wrong"}`) != 401 {
 		t.Fatal("expected 401 on wrong password")
